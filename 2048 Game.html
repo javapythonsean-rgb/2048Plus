@@ -1,0 +1,1213 @@
+<!doctype html>
+<html lang="en" data-theme="gaming">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#faf8ef">
+  <title>2048</title>
+  <style>
+    :root {
+      --ink: #776e65;
+      --paper: #faf8ef;
+      --board: #bbada0;
+      --gap: clamp(8px, 2.5vw, 14px);
+      font-family: Inter, ui-rounded, "SF Pro Rounded", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: var(--paper);
+      font-synthesis: none;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100dvh;
+      margin: 0;
+      padding: max(24px, env(safe-area-inset-top)) 18px max(24px, env(safe-area-inset-bottom));
+      display: grid;
+      place-items: center;
+      background:
+        radial-gradient(circle at 15% 5%, rgba(237, 194, 46, .09), transparent 27rem),
+        var(--paper);
+    }
+
+    button { font: inherit; }
+
+    .game {
+      width: min(100%, 500px);
+      user-select: none;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      margin: 0;
+      color: #776e65;
+      font-size: clamp(54px, 17vw, 82px);
+      font-weight: 900;
+      letter-spacing: -0.08em;
+      line-height: .85;
+    }
+
+    .score-row { display: flex; gap: 8px; }
+
+    .scorebox {
+      min-width: 82px;
+      padding: 7px 12px 8px;
+      border-radius: 7px;
+      background: #bbada0;
+      color: white;
+      text-align: center;
+      box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .06);
+    }
+
+    .scorebox span {
+      display: block;
+      color: #eee4da;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .09em;
+      text-transform: uppercase;
+    }
+
+    .scorebox strong {
+      display: block;
+      margin-top: 1px;
+      font-size: 22px;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+    }
+
+    .intro {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      margin: 20px 0 18px;
+    }
+
+    .intro p {
+      max-width: 280px;
+      margin: 0;
+      font-size: 16px;
+      line-height: 1.4;
+    }
+
+    .intro strong { color: #5e554e; }
+
+    .game-copy { min-width: 0; }
+
+    .mode-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .mode-switch, .timer {
+      min-height: 28px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 850;
+      letter-spacing: .04em;
+    }
+
+    .mode-switch {
+      padding: 0 11px;
+      border: 1px solid #d5c9bd;
+      color: #776e65;
+      background: #efe8df;
+      cursor: pointer;
+    }
+
+    .mode-switch:hover { background: #e7ded4; }
+    .mode-switch:focus-visible { outline: 3px solid #edc22e; outline-offset: 2px; }
+
+    .timer {
+      display: inline-grid;
+      place-items: center;
+      min-width: 60px;
+      padding: 0 10px;
+      color: #fffaf5;
+      background: #f65e3b;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .timer[hidden] { display: none; }
+
+    .actions { display: flex; gap: 8px; flex-shrink: 0; }
+
+    .action {
+      min-height: 42px;
+      padding: 0 16px;
+      border: 0;
+      border-radius: 7px;
+      background: #8f7a66;
+      color: #fffaf5;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #6f5e50;
+      transition: transform .12s ease, filter .12s ease, opacity .12s ease;
+    }
+
+    .action:hover { filter: brightness(1.07); }
+    .action:active { transform: translateY(2px); box-shadow: 0 1px 0 #6f5e50; }
+    .action:focus-visible { outline: 3px solid #edc22e; outline-offset: 3px; }
+    .action:disabled { opacity: .42; cursor: default; filter: none; }
+
+    .board {
+      position: relative;
+      aspect-ratio: 1;
+      padding: var(--gap);
+      overflow: hidden;
+      border-radius: 12px;
+      background: var(--board);
+      box-shadow: 0 8px 22px rgba(119, 110, 101, .17), inset 0 2px 0 rgba(255, 255, 255, .12);
+      touch-action: none;
+    }
+
+    .board:focus-visible { outline: 4px solid #edc22e; outline-offset: 5px; }
+
+    .grid, .tiles {
+      position: absolute;
+      inset: var(--gap);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      grid-template-rows: repeat(4, 1fr);
+      gap: var(--gap);
+    }
+
+    .cell {
+      border-radius: 8px;
+      background: rgba(238, 228, 218, .35);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
+    }
+
+    .tile {
+      display: grid;
+      place-items: center;
+      border-radius: 8px;
+      color: #776e65;
+      background: #eee4da;
+      font-size: clamp(28px, 9vw, 52px);
+      font-weight: 900;
+      letter-spacing: -.055em;
+      line-height: 1;
+      box-shadow: 0 3px 0 rgba(94, 78, 65, .1);
+      animation: appear .15s cubic-bezier(.2, .85, .35, 1.25);
+    }
+
+    .tile[data-digits="3"] { font-size: clamp(25px, 8vw, 45px); }
+    .tile[data-digits="4"] { font-size: clamp(21px, 7vw, 38px); }
+    .tile[data-digits="5"] { font-size: clamp(17px, 5.6vw, 31px); }
+    .tile[data-digits="6"] { font-size: clamp(14px, 4.7vw, 26px); }
+
+    .tile[data-value="4"] { background: #ede0c8; }
+    .tile[data-value="8"] { background: #f2b179; color: #f9f6f2; }
+    .tile[data-value="16"] { background: #f59563; color: #f9f6f2; }
+    .tile[data-value="32"] { background: #f67c5f; color: #f9f6f2; }
+    .tile[data-value="64"] { background: #f65e3b; color: #f9f6f2; }
+    .tile[data-value="128"] { background: #edcf72; color: #f9f6f2; box-shadow: 0 0 24px rgba(243, 215, 116, .35); }
+    .tile[data-value="256"] { background: #edcc61; color: #f9f6f2; box-shadow: 0 0 26px rgba(243, 215, 116, .42); }
+    .tile[data-value="512"] { background: #edc850; color: #f9f6f2; box-shadow: 0 0 30px rgba(243, 215, 116, .5); }
+    .tile[data-value="1024"] { background: #edc53f; color: #f9f6f2; box-shadow: 0 0 32px rgba(243, 215, 116, .55); }
+    .tile[data-value="2048"] { background: #edc22e; color: #f9f6f2; box-shadow: 0 0 35px rgba(243, 215, 116, .65); }
+    .tile.super { background: #3c3a32; color: #f9f6f2; }
+
+    @keyframes appear {
+      from { opacity: .3; transform: scale(.72); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: rgba(238, 228, 218, .82);
+      backdrop-filter: blur(4px);
+      animation: fade .25s ease both;
+    }
+
+    .overlay[hidden] { display: none; }
+
+    .message { text-align: center; }
+    .message h2 { margin: 0 0 8px; color: #5e554e; font-size: clamp(36px, 11vw, 58px); letter-spacing: -.045em; }
+    .message p { margin: 0 0 22px; font-size: 17px; }
+    .message .action { min-width: 126px; }
+
+    .mode-menu {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      overflow-y: auto;
+      padding: max(24px, env(safe-area-inset-top)) 18px max(24px, env(safe-area-inset-bottom));
+      display: grid;
+      place-items: center;
+      background: rgba(86, 75, 65, .72);
+      backdrop-filter: blur(12px);
+      animation: fade .2s ease both;
+    }
+
+    .mode-menu[hidden] { display: none; }
+
+    .settings-menu {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      overflow-y: auto;
+      padding: max(24px, env(safe-area-inset-top)) 18px max(24px, env(safe-area-inset-bottom));
+      display: grid;
+      place-items: center;
+      background: rgba(86, 75, 65, .72);
+      backdrop-filter: blur(12px);
+      animation: fade .2s ease both;
+    }
+
+    .settings-menu[hidden] { display: none; }
+
+    .mode-panel {
+      width: min(100%, 660px);
+      padding: clamp(22px, 5vw, 36px);
+      border: 1px solid rgba(255, 255, 255, .7);
+      border-radius: 22px;
+      background: #faf8ef;
+      box-shadow: 0 24px 70px rgba(52, 42, 34, .3);
+    }
+
+    .mode-header {
+      display: flex;
+      align-items: start;
+      justify-content: space-between;
+      gap: 18px;
+      margin-bottom: 24px;
+    }
+
+    .mode-header h2 {
+      margin: 0 0 5px;
+      color: #5e554e;
+      font-size: clamp(30px, 8vw, 44px);
+      letter-spacing: -.045em;
+      line-height: 1;
+    }
+
+    .mode-header p { margin: 0; color: #948a80; font-size: 14px; }
+
+    .menu-close {
+      width: 38px;
+      height: 38px;
+      flex: 0 0 auto;
+      border: 0;
+      border-radius: 50%;
+      color: #776e65;
+      background: #eee6dc;
+      font-size: 24px;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .menu-close[hidden] { display: none; }
+    .menu-close:hover { background: #e4d9cd; }
+    .menu-close:focus-visible { outline: 3px solid #edc22e; outline-offset: 2px; }
+
+    .mode-section-title {
+      margin: 0 0 10px;
+      color: #9a8f85;
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .target-options {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    .difficulty-options {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .difficulty-card {
+      min-height: 78px;
+      padding: 13px;
+      border: 2px solid transparent;
+      border-radius: 12px;
+      color: #776e65;
+      background: #f0e9e0;
+      text-align: left;
+      cursor: pointer;
+      transition: transform .14s ease, border-color .14s ease, background .14s ease;
+    }
+
+    .difficulty-card:hover { transform: translateY(-2px); border-color: #d7c6b6; }
+    .difficulty-card:focus-visible { outline: 3px solid #edc22e; outline-offset: 3px; }
+    .difficulty-card[aria-pressed="true"] { border-color: #8f7a66; background: #fffaf5; }
+
+    .difficulty-card strong {
+      display: block;
+      color: #5e554e;
+      font-size: 16px;
+      line-height: 1;
+    }
+
+    .difficulty-card span {
+      display: block;
+      margin-top: 6px;
+      color: #948a80;
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1.25;
+    }
+
+    .difficulty-card[data-difficulty="evil"] strong { color: #d94d31; }
+    .difficulty-card[data-difficulty="beginner"] strong { color: #5c8f55; }
+
+    .special-options {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .mode-divider {
+      height: 1px;
+      margin: 22px 0;
+      background: #e4dbd1;
+    }
+
+    .mode-card {
+      min-height: 92px;
+      padding: 15px 12px;
+      border: 2px solid transparent;
+      border-radius: 13px;
+      color: #776e65;
+      background: #eee4da;
+      text-align: left;
+      cursor: pointer;
+      transition: transform .14s ease, border-color .14s ease, box-shadow .14s ease;
+    }
+
+    .mode-card:hover {
+      transform: translateY(-2px);
+      border-color: #d7c6b6;
+      box-shadow: 0 7px 18px rgba(119, 110, 101, .12);
+    }
+
+    .mode-card:focus-visible { outline: 3px solid #edc22e; outline-offset: 3px; }
+
+    .mode-card strong {
+      display: block;
+      color: #5e554e;
+      font-size: 23px;
+      line-height: 1;
+    }
+
+    .mode-card span {
+      display: block;
+      margin-top: 7px;
+      color: #948a80;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.25;
+    }
+
+    .mode-card.special {
+      min-height: 112px;
+      padding: 18px;
+      color: #fffaf5;
+      background: #8f7a66;
+    }
+
+    .mode-card.special:last-child { background: #f65e3b; }
+    .mode-card.special strong, .mode-card.special span { color: inherit; }
+    .mode-card.special strong { font-size: 22px; }
+    .mode-card.special span { opacity: .82; font-size: 12px; }
+
+    .theme-options { display: grid; gap: 12px; }
+
+    .theme-card {
+      display: grid;
+      grid-template-columns: 80px 1fr;
+      align-items: center;
+      gap: 16px;
+      min-height: 92px;
+      padding: 12px;
+      border: 2px solid transparent;
+      border-radius: 14px;
+      color: #776e65;
+      background: #f0e9e0;
+      text-align: left;
+      cursor: pointer;
+      transition: transform .14s ease, border-color .14s ease;
+    }
+
+    .theme-card:hover { transform: translateY(-2px); border-color: #d7c6b6; }
+    .theme-card:focus-visible { outline: 3px solid #edc22e; outline-offset: 3px; }
+    .theme-card[aria-pressed="true"] { border-color: #8f7a66; background: #fffaf5; }
+    .theme-card strong { display: block; color: #5e554e; font-size: 18px; }
+    .theme-card span { display: block; margin-top: 4px; color: #948a80; font-size: 12px; line-height: 1.3; }
+
+    .theme-preview {
+      height: 64px;
+      border-radius: 9px;
+      background: #bbada0;
+      box-shadow: inset 0 0 0 7px rgba(255, 255, 255, .12);
+    }
+
+    .theme-card[data-theme-choice="gaming"] .theme-preview {
+      background:
+        linear-gradient(135deg, transparent 44%, rgba(108, 246, 184, .75) 45% 48%, transparent 49%),
+        radial-gradient(circle at 78% 30%, #e269ff 0 12%, transparent 13%),
+        #101b35;
+      box-shadow: inset 0 0 0 2px #68f6b8, 0 0 18px rgba(104, 246, 184, .35);
+    }
+
+    .theme-card[data-theme-choice="classic"] .theme-preview {
+      background:
+        linear-gradient(90deg, #eee4da 0 46%, transparent 46% 54%, #f2b179 54%),
+        #bbada0;
+      box-shadow: inset 0 0 0 7px rgba(255, 255, 255, .12);
+    }
+
+    html[data-theme="gaming"] {
+      --ink: #dce7ff;
+      --paper: #080c18;
+      --board: #0e1830;
+      color-scheme: dark;
+    }
+
+    html[data-theme="gaming"] body {
+      background:
+        radial-gradient(circle at 15% 8%, rgba(104, 246, 184, .16), transparent 27rem),
+        radial-gradient(circle at 90% 92%, rgba(198, 94, 255, .18), transparent 30rem),
+        #080c18;
+    }
+
+    html[data-theme="gaming"] h1 {
+      color: #68f6b8;
+      text-shadow: 0 0 28px rgba(104, 246, 184, .42);
+    }
+
+    html[data-theme="gaming"] .scorebox {
+      background: #14213d;
+      box-shadow: inset 0 0 0 1px rgba(104, 246, 184, .28), 0 0 14px rgba(104, 246, 184, .08);
+    }
+
+    html[data-theme="gaming"] .scorebox span { color: #8db1df; }
+    html[data-theme="gaming"] .intro strong, html[data-theme="gaming"] .mode-switch { color: #68f6b8; }
+    html[data-theme="gaming"] .mode-switch { border-color: #31527d; background: #111d36; }
+    html[data-theme="gaming"] .mode-switch:hover { background: #18294a; }
+    html[data-theme="gaming"] .action { background: #4d43a4; box-shadow: 0 3px 0 #322b77; }
+    html[data-theme="gaming"] .action:active { box-shadow: 0 1px 0 #322b77; }
+    html[data-theme="gaming"] .board { box-shadow: 0 8px 30px rgba(0, 0, 0, .42), inset 0 0 0 1px rgba(104, 246, 184, .2); }
+    html[data-theme="gaming"] .cell { background: rgba(75, 105, 153, .32); }
+    html[data-theme="gaming"] .tile { color: #eff5ff; background: #1c3157; box-shadow: 0 3px 0 rgba(0, 0, 0, .22); }
+    html[data-theme="gaming"] .tile[data-value="4"] { background: #244a79; }
+    html[data-theme="gaming"] .tile[data-value="8"] { background: #3267a8; }
+    html[data-theme="gaming"] .tile[data-value="16"] { background: #3760ba; }
+    html[data-theme="gaming"] .tile[data-value="32"] { background: #5848bd; }
+    html[data-theme="gaming"] .tile[data-value="64"] { background: #8a47c8; }
+    html[data-theme="gaming"] .tile[data-value="128"] { background: #b44bd0; }
+    html[data-theme="gaming"] .tile[data-value="256"] { background: #d94cb7; }
+    html[data-theme="gaming"] .tile[data-value="512"] { background: #ed656e; }
+    html[data-theme="gaming"] .tile[data-value="1024"] { background: #ef9d3f; }
+    html[data-theme="gaming"] .tile[data-value="2048"] { color: #10203c; background: #68f6b8; box-shadow: 0 0 30px rgba(104, 246, 184, .55); }
+    html[data-theme="gaming"] .tile.super { background: #f2e56c; color: #17213c; }
+    html[data-theme="gaming"] .overlay { background: rgba(8, 12, 24, .82); }
+    html[data-theme="gaming"] .message h2 { color: #68f6b8; }
+    html[data-theme="gaming"] .message p, html[data-theme="gaming"] .hint { color: #a9badd; }
+    html[data-theme="gaming"] .move { color: #dce7ff; background: #18294a; }
+    html[data-theme="gaming"] .move:hover { background: #244068; }
+    html[data-theme="gaming"] .mode-menu, html[data-theme="gaming"] .settings-menu { background: rgba(3, 7, 16, .78); }
+    html[data-theme="gaming"] .mode-panel { border-color: rgba(104, 246, 184, .35); background: #0f1930; box-shadow: 0 24px 70px rgba(0, 0, 0, .5); }
+    html[data-theme="gaming"] .mode-header h2, html[data-theme="gaming"] .mode-card strong, html[data-theme="gaming"] .difficulty-card strong, html[data-theme="gaming"] .theme-card strong { color: #e7efff; }
+    html[data-theme="gaming"] .mode-header p, html[data-theme="gaming"] .mode-card span, html[data-theme="gaming"] .difficulty-card span, html[data-theme="gaming"] .theme-card span, html[data-theme="gaming"] .mode-section-title { color: #9ab0d8; }
+    html[data-theme="gaming"] .menu-close { color: #dce7ff; background: #1b2b4b; }
+    html[data-theme="gaming"] .mode-divider { background: #294264; }
+    html[data-theme="gaming"] .mode-card, html[data-theme="gaming"] .difficulty-card, html[data-theme="gaming"] .theme-card { background: #142341; }
+    html[data-theme="gaming"] .mode-card[aria-pressed="true"], html[data-theme="gaming"] .difficulty-card[aria-pressed="true"], html[data-theme="gaming"] .theme-card[aria-pressed="true"] { border-color: #68f6b8; background: #1a3158; }
+    html[data-theme="gaming"] .mode-card.special { background: #31306d; }
+    html[data-theme="gaming"] .mode-card.special:last-child { background: #6f376d; }
+
+    @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(3, 42px);
+      grid-template-areas: ". up ." "left down right";
+      justify-content: center;
+      gap: 6px;
+      margin: 16px 0 0;
+    }
+
+    .move {
+      width: 42px;
+      height: 38px;
+      border: 0;
+      border-radius: 7px;
+      color: #776e65;
+      background: #e7ded4;
+      font-size: 20px;
+      font-weight: 900;
+      line-height: 1;
+      cursor: pointer;
+      transition: background .12s ease, transform .12s ease;
+    }
+
+    .move:hover { background: #ddd1c5; }
+    .move:active { transform: scale(.94); }
+    .move:focus-visible { outline: 3px solid #edc22e; outline-offset: 2px; }
+    .move[data-direction="up"] { grid-area: up; }
+    .move[data-direction="left"] { grid-area: left; }
+    .move[data-direction="down"] { grid-area: down; }
+    .move[data-direction="right"] { grid-area: right; }
+
+    .hint {
+      margin: 15px 0 0;
+      color: #948a80;
+      font-size: 12px;
+      text-align: center;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @media (max-width: 450px) {
+      body { align-items: start; padding-inline: 14px; }
+      .topbar { align-items: center; }
+      .scorebox { min-width: 68px; padding-inline: 8px; }
+      .scorebox strong { font-size: 18px; }
+      .intro { align-items: flex-start; gap: 12px; margin-top: 16px; }
+      .intro p { font-size: 14px; }
+      .actions { flex-direction: column-reverse; }
+      .action { min-height: 36px; padding-inline: 12px; font-size: 12px; }
+      .target-options { grid-template-columns: repeat(2, 1fr); }
+      .difficulty-options { grid-template-columns: 1fr; }
+      .difficulty-card { min-height: 62px; }
+      .mode-card { min-height: 78px; }
+      .special-options { grid-template-columns: 1fr; }
+      .mode-card.special { min-height: 92px; }
+      .theme-card { grid-template-columns: 64px 1fr; gap: 12px; }
+      .theme-preview { height: 56px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="game">
+    <header class="topbar">
+      <h1>2048</h1>
+      <div class="score-row" aria-label="Scores">
+        <div class="scorebox"><span>Score</span><strong id="score">0</strong></div>
+        <div class="scorebox"><span>Best</span><strong id="best">0</strong></div>
+      </div>
+    </header>
+
+    <section class="intro" aria-label="Game instructions">
+      <div class="game-copy">
+        <p id="goal-copy">Join matching tiles to reach <strong>2048.</strong> Use your arrow keys or swipe.</p>
+        <div class="mode-line">
+          <button class="mode-switch" id="mode-switch" type="button">Classic · 2048</button>
+          <button class="mode-switch" id="settings-button" type="button">Settings</button>
+          <span class="timer" id="timer" hidden>03:00</span>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="action" id="undo" type="button" disabled>Undo</button>
+        <button class="action" id="new-game" type="button">New game</button>
+      </div>
+    </section>
+
+    <section class="board" id="board" tabindex="0" role="application" aria-label="2048 game board. Use arrow keys to move tiles.">
+      <div class="grid" aria-hidden="true">
+        <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+        <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+        <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+        <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+      </div>
+      <div class="tiles" id="tiles" aria-hidden="true"></div>
+      <div class="overlay" id="overlay" hidden>
+        <div class="message">
+          <h2 id="message-title">Game over!</h2>
+          <p id="message-copy">No more moves.</p>
+          <button class="action" id="message-action" type="button">Try again</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="controls" aria-label="Touch controls">
+      <button class="move" type="button" data-direction="up" aria-label="Move up">↑</button>
+      <button class="move" type="button" data-direction="left" aria-label="Move left">←</button>
+      <button class="move" type="button" data-direction="down" aria-label="Move down">↓</button>
+      <button class="move" type="button" data-direction="right" aria-label="Move right">→</button>
+    </div>
+    <p class="hint">Arrow keys / WASD to move · U to undo · R to restart</p>
+    <p class="sr-only" id="status" aria-live="polite"></p>
+  </main>
+
+  <section class="mode-menu" id="mode-menu" role="dialog" aria-modal="true" aria-labelledby="mode-title">
+    <div class="mode-panel">
+      <header class="mode-header">
+        <div>
+          <h2 id="mode-title">Choose your game</h2>
+          <p>Pick a target or try something different.</p>
+        </div>
+        <button class="menu-close" id="menu-close" type="button" aria-label="Close mode menu" hidden>×</button>
+      </header>
+
+      <p class="mode-section-title">Spawn difficulty</p>
+      <div class="difficulty-options" role="group" aria-label="Spawn difficulty">
+        <button class="difficulty-card" type="button" data-difficulty="beginner" aria-pressed="false"><strong>Beginner</strong><span>Helpful tile placement and only 2 tiles.</span></button>
+        <button class="difficulty-card" type="button" data-difficulty="normal" aria-pressed="true"><strong>Normal</strong><span>Classic random tile placement.</span></button>
+        <button class="difficulty-card" type="button" data-difficulty="evil" aria-pressed="false"><strong>Evil</strong><span>Tiles spawn where they hurt your best move most.</span></button>
+      </div>
+
+      <div class="mode-divider"></div>
+      <p class="mode-section-title">Target tile</p>
+      <div class="target-options">
+        <button class="mode-card" type="button" data-mode="target" data-target="256"><strong>256</strong><span>Quick game</span></button>
+        <button class="mode-card" type="button" data-mode="target" data-target="512"><strong>512</strong><span>Short challenge</span></button>
+        <button class="mode-card" type="button" data-mode="target" data-target="1024"><strong>1024</strong><span>Serious run</span></button>
+        <button class="mode-card" type="button" data-mode="target" data-target="2048"><strong>2048</strong><span>The classic</span></button>
+      </div>
+
+      <div class="mode-divider"></div>
+      <p class="mode-section-title">Special modes</p>
+      <div class="special-options">
+        <button class="mode-card special" type="button" data-mode="endless"><strong>∞ Endless</strong><span>No target. Keep merging and chase your highest tile.</span></button>
+        <button class="mode-card special" type="button" data-mode="rush"><strong>3:00 Rush</strong><span>Score as many points as possible before time runs out.</span></button>
+      </div>
+    </div>
+  </section>
+
+  <section class="settings-menu" id="settings-menu" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
+    <div class="mode-panel">
+      <header class="mode-header">
+        <div>
+          <h2 id="settings-title">Settings</h2>
+          <p>Choose the look of your game.</p>
+        </div>
+        <button class="menu-close" id="settings-close" type="button" aria-label="Close settings">×</button>
+      </header>
+      <p class="mode-section-title">Theme</p>
+      <div class="theme-options" role="group" aria-label="Theme">
+        <button class="theme-card" type="button" data-theme-choice="gaming" aria-pressed="true">
+          <i class="theme-preview" aria-hidden="true"></i><span><strong>Gaming</strong><span>Neon arena look with high-contrast tiles.</span></span>
+        </button>
+        <button class="theme-card" type="button" data-theme-choice="classic" aria-pressed="false">
+          <i class="theme-preview" aria-hidden="true"></i><span><strong>Classic</strong><span>The original warm 2048 board style.</span></span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    (() => {
+      const SIZE = 4;
+      const gameEl = document.querySelector('.game');
+      const boardEl = document.querySelector('#board');
+      const tilesEl = document.querySelector('#tiles');
+      const scoreEl = document.querySelector('#score');
+      const bestEl = document.querySelector('#best');
+      const undoButton = document.querySelector('#undo');
+      const overlay = document.querySelector('#overlay');
+      const messageTitle = document.querySelector('#message-title');
+      const messageCopy = document.querySelector('#message-copy');
+      const messageAction = document.querySelector('#message-action');
+      const statusEl = document.querySelector('#status');
+      const goalCopy = document.querySelector('#goal-copy');
+      const modeSwitch = document.querySelector('#mode-switch');
+      const modeMenu = document.querySelector('#mode-menu');
+      const menuClose = document.querySelector('#menu-close');
+      const timerEl = document.querySelector('#timer');
+      const settingsButton = document.querySelector('#settings-button');
+      const settingsMenu = document.querySelector('#settings-menu');
+      const settingsClose = document.querySelector('#settings-close');
+
+      let board = emptyBoard();
+      let score = 0;
+      let best = readBest();
+      let history = [];
+      let won = false;
+      let keepPlaying = false;
+      let pointerStart = null;
+      let gameMode = { type: 'target', target: 2048 };
+      let gameStarted = false;
+      let remainingSeconds = 180;
+      let timerId = null;
+      let difficulty = 'normal';
+      let theme = readTheme();
+
+      function emptyBoard() {
+        return Array.from({ length: SIZE }, () => Array(SIZE).fill(0));
+      }
+
+      function readBest() {
+        try { return Number.parseInt(localStorage.getItem('2048-best') || '0', 10) || 0; }
+        catch { return 0; }
+      }
+
+      function saveBest() {
+        try { localStorage.setItem('2048-best', String(best)); }
+        catch { /* Local storage may be disabled. */ }
+      }
+
+      function readTheme() {
+        try {
+          const saved = localStorage.getItem('2048-theme');
+          return saved === 'classic' ? 'classic' : 'gaming';
+        } catch { return 'gaming'; }
+      }
+
+      function applyTheme(nextTheme) {
+        theme = nextTheme;
+        document.documentElement.dataset.theme = theme;
+        document.querySelectorAll('.theme-card').forEach(button => {
+          button.setAttribute('aria-pressed', String(button.dataset.themeChoice === theme));
+        });
+        try { localStorage.setItem('2048-theme', theme); }
+        catch { /* Theme remains active for this session. */ }
+      }
+
+      function cloneBoard(source = board) {
+        return source.map(row => [...row]);
+      }
+
+      function addRandomTile() {
+        const empty = [];
+        board.forEach((row, r) => row.forEach((value, c) => {
+          if (value === 0) empty.push([r, c]);
+        }));
+        if (!empty.length) return;
+        const value = difficulty === 'beginner' ? 2 : (Math.random() < 0.9 ? 2 : 4);
+        const [r, c] = difficulty === 'normal'
+          ? empty[Math.floor(Math.random() * empty.length)]
+          : chooseStrategicSpawn(empty, value);
+        board[r][c] = value;
+      }
+
+      function chooseStrategicSpawn(emptyCells, value) {
+        let chosenScore = difficulty === 'evil' ? Infinity : -Infinity;
+        let choices = [];
+
+        emptyCells.forEach(([r, c]) => {
+          const candidate = cloneBoard();
+          candidate[r][c] = value;
+          const score = bestResponseScore(candidate);
+          const isBetter = difficulty === 'evil' ? score < chosenScore : score > chosenScore;
+
+          if (isBetter) {
+            chosenScore = score;
+            choices = [[r, c]];
+          } else if (score === chosenScore) {
+            choices.push([r, c]);
+          }
+        });
+
+        return choices[Math.floor(Math.random() * choices.length)];
+      }
+
+      function bestResponseScore(candidate) {
+        let best = -Infinity;
+        ['up', 'down', 'left', 'right'].forEach(direction => {
+          const result = calculateMove(direction, candidate);
+          if (!boardsEqual(candidate, result.board)) {
+            best = Math.max(best, evaluateBoard(result.board) + result.gained * 2);
+          }
+        });
+        return best === -Infinity ? -100000 : best;
+      }
+
+      function evaluateBoard(candidate) {
+        let emptyCount = 0;
+        let mergePairs = 0;
+        let smoothness = 0;
+        let maxTile = 0;
+
+        for (let r = 0; r < SIZE; r++) {
+          for (let c = 0; c < SIZE; c++) {
+            const value = candidate[r][c];
+            if (!value) {
+              emptyCount++;
+              continue;
+            }
+            maxTile = Math.max(maxTile, value);
+            if (c < SIZE - 1 && candidate[r][c + 1]) {
+              if (value === candidate[r][c + 1]) mergePairs++;
+              smoothness -= Math.abs(Math.log2(value) - Math.log2(candidate[r][c + 1]));
+            }
+            if (r < SIZE - 1 && candidate[r + 1][c]) {
+              if (value === candidate[r + 1][c]) mergePairs++;
+              smoothness -= Math.abs(Math.log2(value) - Math.log2(candidate[r + 1][c]));
+            }
+          }
+        }
+
+        const corners = [candidate[0][0], candidate[0][3], candidate[3][0], candidate[3][3]];
+        const cornerBonus = corners.includes(maxTile) ? Math.log2(maxTile || 1) * 18 : 0;
+        return emptyCount * 120 + mergePairs * 38 + smoothness * 6 + cornerBonus;
+      }
+
+      function startGame() {
+        clearTimer();
+        board = emptyBoard();
+        score = 0;
+        history = [];
+        won = false;
+        keepPlaying = false;
+        remainingSeconds = 180;
+        addRandomTile();
+        addRandomTile();
+        overlay.hidden = true;
+        render();
+        renderMode();
+        if (gameMode.type === 'rush') startTimer();
+        boardEl.focus({ preventScroll: true });
+        announce('New game started.');
+      }
+
+      function selectMode(type, target = null) {
+        gameMode = { type, target };
+        gameStarted = true;
+        modeMenu.hidden = true;
+        gameEl.inert = false;
+        startGame();
+      }
+
+      function selectDifficulty(nextDifficulty) {
+        difficulty = nextDifficulty;
+        document.querySelectorAll('.difficulty-card').forEach(button => {
+          button.setAttribute('aria-pressed', String(button.dataset.difficulty === difficulty));
+        });
+        renderMode();
+      }
+
+      function openModeMenu() {
+        clearTimer();
+        menuClose.hidden = !gameStarted;
+        modeMenu.hidden = false;
+        gameEl.inert = true;
+        requestAnimationFrame(() => document.querySelector('.difficulty-card')?.focus());
+      }
+
+      function closeModeMenu() {
+        if (!gameStarted) return;
+        modeMenu.hidden = true;
+        gameEl.inert = false;
+        if (gameMode.type === 'rush' && remainingSeconds > 0) startTimer();
+        boardEl.focus({ preventScroll: true });
+      }
+
+      function openSettings() {
+        clearTimer();
+        settingsMenu.hidden = false;
+        gameEl.inert = true;
+        requestAnimationFrame(() => document.querySelector('.theme-card[aria-pressed="true"]')?.focus());
+      }
+
+      function closeSettings() {
+        settingsMenu.hidden = true;
+        gameEl.inert = false;
+        if (gameMode.type === 'rush' && remainingSeconds > 0 && overlay.hidden) startTimer();
+        boardEl.focus({ preventScroll: true });
+      }
+
+      function clearTimer() {
+        if (timerId !== null) clearInterval(timerId);
+        timerId = null;
+      }
+
+      function startTimer() {
+        clearTimer();
+        updateTimer();
+        timerId = setInterval(() => {
+          remainingSeconds--;
+          updateTimer();
+          if (remainingSeconds <= 0) {
+            clearTimer();
+            showOverlay('Time!', `Final score: ${score.toLocaleString()}`, 'Play again', 'restart');
+          }
+        }, 1000);
+      }
+
+      function updateTimer() {
+        const minutes = Math.floor(remainingSeconds / 60);
+        const seconds = String(remainingSeconds % 60).padStart(2, '0');
+        timerEl.textContent = `${minutes}:${seconds}`;
+      }
+
+      function renderMode() {
+        const difficultyName = difficulty[0].toUpperCase() + difficulty.slice(1);
+        timerEl.hidden = gameMode.type !== 'rush';
+        if (gameMode.type === 'target') {
+          modeSwitch.textContent = `${gameMode.target} · ${difficultyName}`;
+          goalCopy.innerHTML = `Join matching tiles to reach <strong>${gameMode.target}.</strong> Use your arrow keys or swipe.`;
+        } else if (gameMode.type === 'endless') {
+          modeSwitch.textContent = `∞ Endless · ${difficultyName}`;
+          goalCopy.textContent = 'Keep merging with no finish line. Chase your highest tile.';
+        } else {
+          modeSwitch.textContent = `3:00 Rush · ${difficultyName}`;
+          goalCopy.textContent = 'Score as high as possible before time runs out.';
+          updateTimer();
+        }
+      }
+
+      function processLine(line) {
+        const values = line.filter(Boolean);
+        const result = [];
+        let gained = 0;
+
+        for (let i = 0; i < values.length; i++) {
+          if (values[i] === values[i + 1]) {
+            const merged = values[i] * 2;
+            result.push(merged);
+            gained += merged;
+            i++;
+          } else {
+            result.push(values[i]);
+          }
+        }
+
+        while (result.length < SIZE) result.push(0);
+        return { line: result, gained };
+      }
+
+      function calculateMove(direction, source = board) {
+        const next = emptyBoard();
+        let gained = 0;
+
+        for (let index = 0; index < SIZE; index++) {
+          let line;
+          if (direction === 'left' || direction === 'right') {
+            line = [...source[index]];
+          } else {
+            line = source.map(row => row[index]);
+          }
+
+          if (direction === 'right' || direction === 'down') line.reverse();
+          const processed = processLine(line);
+          if (direction === 'right' || direction === 'down') processed.line.reverse();
+          gained += processed.gained;
+
+          for (let offset = 0; offset < SIZE; offset++) {
+            if (direction === 'left' || direction === 'right') next[index][offset] = processed.line[offset];
+            else next[offset][index] = processed.line[offset];
+          }
+        }
+
+        return { board: next, gained };
+      }
+
+      function boardsEqual(a, b) {
+        return a.every((row, r) => row.every((value, c) => value === b[r][c]));
+      }
+
+      function move(direction) {
+        if (!overlay.hidden || !modeMenu.hidden) return;
+        const result = calculateMove(direction);
+        if (boardsEqual(board, result.board)) {
+          announce(`Can't move ${direction}.`);
+          return;
+        }
+
+        history.push({
+          board: cloneBoard(), score, won, keepPlaying
+        });
+        if (history.length > 100) history.shift();
+        board = result.board;
+        score += result.gained;
+        addRandomTile();
+
+        if (score > best) {
+          best = score;
+          saveBest();
+        }
+
+        render();
+        announce(result.gained ? `Moved ${direction}. Gained ${result.gained} points.` : `Moved ${direction}.`);
+
+        if (gameMode.type === 'target' && !won && board.some(row => row.some(value => value >= gameMode.target))) {
+          won = true;
+          showOverlay('You win!', `You made the ${gameMode.target} tile.`, 'Keep going', 'continue');
+        } else if (!movesAvailable()) {
+          clearTimer();
+          showOverlay('Game over!', `Final score: ${score.toLocaleString()}`, 'Try again', 'restart');
+        }
+      }
+
+      function movesAvailable() {
+        if (board.some(row => row.includes(0))) return true;
+        for (let r = 0; r < SIZE; r++) {
+          for (let c = 0; c < SIZE; c++) {
+            if (c < SIZE - 1 && board[r][c] === board[r][c + 1]) return true;
+            if (r < SIZE - 1 && board[r][c] === board[r + 1][c]) return true;
+          }
+        }
+        return false;
+      }
+
+      function undo() {
+        const previousState = history.pop();
+        if (!previousState) return;
+        board = cloneBoard(previousState.board);
+        score = previousState.score;
+        won = previousState.won;
+        keepPlaying = previousState.keepPlaying;
+        overlay.hidden = true;
+        render();
+        if (gameMode.type === 'rush' && remainingSeconds > 0 && timerId === null) startTimer();
+        boardEl.focus({ preventScroll: true });
+        announce('Last move undone.');
+      }
+
+      function showOverlay(title, copy, action, actionType) {
+        messageTitle.textContent = title;
+        messageCopy.textContent = copy;
+        messageAction.textContent = action;
+        messageAction.dataset.action = actionType;
+        overlay.hidden = false;
+        messageAction.focus({ preventScroll: true });
+        announce(`${title} ${copy}`);
+      }
+
+      function render() {
+        const fragment = document.createDocumentFragment();
+        board.forEach((row, r) => row.forEach((value, c) => {
+          if (!value) return;
+          const tile = document.createElement('div');
+          tile.className = `tile${value > 2048 ? ' super' : ''}`;
+          tile.dataset.value = String(value);
+          tile.dataset.digits = String(value).length;
+          tile.style.gridRow = String(r + 1);
+          tile.style.gridColumn = String(c + 1);
+          tile.textContent = value.toLocaleString();
+          fragment.append(tile);
+        }));
+        tilesEl.replaceChildren(fragment);
+        scoreEl.textContent = score.toLocaleString();
+        bestEl.textContent = best.toLocaleString();
+        undoButton.disabled = history.length === 0;
+        boardEl.setAttribute('aria-label', `2048 board. Score ${score}. ${board.flat().filter(Boolean).length} tiles. Use arrow keys to move.`);
+      }
+
+      function announce(message) {
+        statusEl.textContent = '';
+        requestAnimationFrame(() => { statusEl.textContent = message; });
+      }
+
+      document.querySelector('#new-game').addEventListener('click', startGame);
+      undoButton.addEventListener('click', undo);
+      modeSwitch.addEventListener('click', openModeMenu);
+      menuClose.addEventListener('click', closeModeMenu);
+      settingsButton.addEventListener('click', openSettings);
+      settingsClose.addEventListener('click', closeSettings);
+
+      document.querySelectorAll('.mode-card').forEach(button => {
+        button.addEventListener('click', () => {
+          selectMode(button.dataset.mode, button.dataset.target ? Number(button.dataset.target) : null);
+        });
+      });
+
+      document.querySelectorAll('.difficulty-card').forEach(button => {
+        button.addEventListener('click', () => selectDifficulty(button.dataset.difficulty));
+      });
+
+      document.querySelectorAll('.theme-card').forEach(button => {
+        button.addEventListener('click', () => applyTheme(button.dataset.themeChoice));
+      });
+
+      messageAction.addEventListener('click', () => {
+        const action = messageAction.dataset.action;
+        overlay.hidden = true;
+        if (action === 'continue') {
+          keepPlaying = true;
+          boardEl.focus({ preventScroll: true });
+          announce('Keep going mode started.');
+        } else if (action === 'restart') {
+          startGame();
+        }
+      });
+
+      document.querySelectorAll('.move').forEach(button => {
+        button.addEventListener('click', () => {
+          move(button.dataset.direction);
+          boardEl.focus({ preventScroll: true });
+        });
+      });
+
+      document.addEventListener('keydown', event => {
+        if (!settingsMenu.hidden) {
+          if (event.key === 'Escape') closeSettings();
+          return;
+        }
+        if (!modeMenu.hidden) {
+          if (event.key === 'Escape') closeModeMenu();
+          return;
+        }
+        const directions = {
+          ArrowUp: 'up', w: 'up', W: 'up',
+          ArrowDown: 'down', s: 'down', S: 'down',
+          ArrowLeft: 'left', a: 'left', A: 'left',
+          ArrowRight: 'right', d: 'right', D: 'right'
+        };
+        const direction = directions[event.key];
+        if (direction) {
+          event.preventDefault();
+          move(direction);
+        } else if (event.key === 'u' || event.key === 'U') {
+          event.preventDefault();
+          undo();
+        } else if (event.key === 'r' || event.key === 'R') {
+          event.preventDefault();
+          startGame();
+        }
+      });
+
+      boardEl.addEventListener('pointerdown', event => {
+        pointerStart = { x: event.clientX, y: event.clientY, id: event.pointerId };
+        boardEl.setPointerCapture?.(event.pointerId);
+      });
+
+      boardEl.addEventListener('pointerup', event => {
+        if (!pointerStart || pointerStart.id !== event.pointerId) return;
+        const dx = event.clientX - pointerStart.x;
+        const dy = event.clientY - pointerStart.y;
+        pointerStart = null;
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < 28) return;
+        move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
+      });
+
+      boardEl.addEventListener('pointercancel', () => { pointerStart = null; });
+
+      bestEl.textContent = best.toLocaleString();
+      applyTheme(theme);
+      render();
+      renderMode();
+      openModeMenu();
+    })();
+  </script>
+</body>
+</html>
